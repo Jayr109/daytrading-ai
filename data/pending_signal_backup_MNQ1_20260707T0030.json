@@ -1,0 +1,15 @@
+{
+  "trade_id": "cb5f88b7-27df-4da4-a8d0-c04124b51367",
+  "symbol": "MNQ1",
+  "tv_symbol": "MNQ1!",
+  "direction": -1,
+  "dir_str": "SHORT",
+  "entry_price": 29858.0,
+  "sl_price": 29965.785714285714,
+  "tp_price": 29691.702043531397,
+  "rr_ratio": 1.5428571176676305,
+  "prob": 0.7508938312530518,
+  "session": "us",
+  "hour_cst": 14,
+  "timestamp": "2026-07-07T00:30:32.373083+00:00"
+}

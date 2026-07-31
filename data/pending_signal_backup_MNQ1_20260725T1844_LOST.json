@@ -1,0 +1,16 @@
+{
+  "trade_id": "7661ba6f-3a1e-455f-a42b-f9ffcaa5e40a",
+  "symbol": "MNQ1",
+  "tv_symbol": "MNQ1!",
+  "direction": -1,
+  "dir_str": "SHORT",
+  "entry_price": 28282.25,
+  "sl_price": 28427.73214285714,
+  "tp_price": 27938.07697396617,
+  "rr_ratio": 2.365740696930713,
+  "prob": 0.6674352884292603,
+  "session": "us",
+  "hour_cst": 11,
+  "timestamp": "2026-07-25T18:44:09.184243+00:00",
+  "_note": "Overwritten by MES1 signal engine run before it could be placed (TradingView unreachable at MNQ1 check step). Recreated from conversation log for record-keeping only; not re-actionable."
+}

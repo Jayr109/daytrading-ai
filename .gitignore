@@ -205,3 +205,24 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# ---------------------------------------------------------------------------
+# DayTrading AI — large generated artifacts (regenerate with build_dataset.py)
+# ---------------------------------------------------------------------------
+data/ticks/
+data/bars_1s/
+data/download_log.txt
+*.parquet
+
+# RL training outputs
+logs/
+models/ppo_*.zip
+models/vecnorm_*.pkl
+
+# Local RL virtualenv lives at C:\rl-venvs\daytrading (outside the repo)
+.venv-rl/
+
+# Broker / API credentials — NEVER commit
+.env
+.env.*
+credentials.json

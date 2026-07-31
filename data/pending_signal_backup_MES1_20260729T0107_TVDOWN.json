@@ -1,0 +1,15 @@
+{
+  "trade_id": "a60d93a6-a292-4efb-83d0-088399357272",
+  "symbol": "MES1",
+  "tv_symbol": "MES1!",
+  "direction": 1,
+  "dir_str": "LONG",
+  "entry_price": 7493.25,
+  "sl_price": 7469.178571428572,
+  "tp_price": 7511.303569171874,
+  "rr_ratio": 0.74999990624998,
+  "prob": 0.6663925647735596,
+  "session": "off",
+  "hour_cst": 15,
+  "timestamp": "2026-07-29T00:07:27.265233+00:00"
+}

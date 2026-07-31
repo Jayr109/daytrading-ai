@@ -1,0 +1,16 @@
+{
+  "trade_id": "1674f102-c323-4497-aa8d-8fd76d1c2fa9",
+  "symbol": "MNQ1",
+  "tv_symbol": "MNQ1!",
+  "direction": 1,
+  "dir_str": "LONG",
+  "entry_price": 27889.5,
+  "sl_price": 27722.76785714286,
+  "tp_price": 28141.980094827097,
+  "rr_ratio": 1.5142856710203947,
+  "prob": 0.8640800714492798,
+  "session": "off",
+  "hour_cst": 15,
+  "timestamp": "2026-07-28T23:40:55.789372+00:00",
+  "_note": "Overwritten by MES1 engine run before TradingView came back online; never placed"
+}
