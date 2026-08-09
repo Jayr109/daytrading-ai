@@ -1,0 +1,16 @@
+{
+  "trade_id": "6585818a-c561-4cc2-ae28-c8e32da77ffc",
+  "symbol": "MES1",
+  "tv_symbol": "MES1!",
+  "direction": 1,
+  "dir_str": "LONG",
+  "entry_price": 7776.0,
+  "sl_price": 7760.232142857143,
+  "tp_price": 7785.275207901631,
+  "rr_ratio": 0.5882351557093283,
+  "prob": 0.8092164993286133,
+  "session": "asia",
+  "hour_cst": 23,
+  "timestamp": "2026-08-07T20:54:54.477011+00:00",
+  "note": "Leftover from prior hourly run (TV unreachable then too). Superseded this run by a fresh, nearly identical MES1 LONG signal (trade_id 9c41a76d, entry 7775.75) emitted at 2026-08-07T20:58:43Z. Not placed either time. Preserved as backup before this run's MNQ1 engine pass to avoid loss."
+}

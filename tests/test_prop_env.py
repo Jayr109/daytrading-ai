@@ -47,7 +47,7 @@ def env():
 
 def test_reset_returns_valid_obs(env):
     obs, info = env.reset(seed=1)
-    assert obs.shape == (18,)
+    assert obs.shape == (24,)
     assert obs.dtype == np.float32
     assert np.isfinite(obs).all()
     assert "day" in info

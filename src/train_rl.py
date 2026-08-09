@@ -35,6 +35,22 @@ MODEL_DIR = os.path.join(_ROOT, "models")
 LOG_DIR = os.path.join(_ROOT, "logs")
 
 
+class _DummyVecShim:
+    """
+    Minimal stand-in so VecNormalize.load() can attach its saved statistics
+    without us building a full vectorized env just to normalize observations.
+    """
+
+    def __init__(self, observation_space, action_space):
+        self.observation_space = observation_space
+        self.action_space = action_space
+        self.num_envs = 1
+        self.render_mode = None
+
+    def __getattr__(self, name):
+        raise AttributeError(name)
+
+
 # ---------------------------------------------------------------------------
 # Data splits
 # ---------------------------------------------------------------------------
@@ -57,9 +73,34 @@ def split_days(
 # ---------------------------------------------------------------------------
 
 def evaluate(model, days: list[str], instrument: str, n_episodes: int = 50,
-             deterministic: bool = True, label: str = "eval") -> dict:
-    """Run the policy over `days` and report trading statistics."""
+             deterministic: bool = True, label: str = "eval",
+             vecnorm_path: str | None = None) -> dict:
+    """
+    Run the policy over `days` and report trading statistics.
+
+    IMPORTANT: the policy is trained under VecNormalize, so observations must be
+    normalized with the SAME statistics at evaluation time. Feeding raw observations
+    to a model trained on normalized ones produces meaningless actions.
+    """
     env = PropTradingEnv(instrument=instrument, days=days, seed=1234)
+
+    # Load the observation normalizer used during training.
+    normalizer = None
+    if model is not None:
+        path = vecnorm_path or os.path.join(MODEL_DIR, f"vecnorm_{instrument}.pkl")
+        if os.path.exists(path):
+            from stable_baselines3.common.vec_env import VecNormalize
+            normalizer = VecNormalize.load(
+                path, _DummyVecShim(env.observation_space, env.action_space)
+            )
+            normalizer.training = False
+            normalizer.norm_reward = False
+        else:
+            print(f"    WARNING: {os.path.basename(path)} not found — "
+                  f"evaluating on raw observations (results will be unreliable).")
+
+    def _prep(obs):
+        return normalizer.normalize_obs(obs) if normalizer is not None else obs
 
     pnls, trade_counts, statuses = [], [], []
     for ep in range(min(n_episodes, len(days))):
@@ -69,7 +110,7 @@ def evaluate(model, days: list[str], instrument: str, n_episodes: int = 50,
             if model is None:
                 action = 0
             else:
-                action, _ = model.predict(obs, deterministic=deterministic)
+                action, _ = model.predict(_prep(obs), deterministic=deterministic)
             obs, _r, term, trunc, info = env.step(int(action))
             done = term or trunc
         pnls.append(env.account.daily_pnl_history[-1])

@@ -6,6 +6,39 @@
 
 ---
 
+## ⚠️ HEADLINE FINDING (2026-08-08): the strategies have no measurable edge
+
+Measured across **1,734 real-time signals** on two instruments, with no lookahead and
+after commission and slippage:
+
+| | signals | $/trade | p-value |
+|---|---|---|---|
+| s1_wick_rejection | 1,123 | −$1.22 | not significant |
+| s2_orb_retest | 301 | −$4.37 | not significant |
+| s3_zone_session | 310 | −$0.47 | not significant |
+| **combined** | **1,734** | **−$1.63** | **p = 0.408** |
+
+95% CI on combined expectancy: **[−$5.49, +$2.23]** — straddles zero. No subgroup
+(direction, R:R band, risk size, setup strength, strategy×direction — ~20 tested) reaches
+p < 0.05 either. Effect sizes imply 9,000–18,000 trades would be needed to detect
+anything, which is itself proof the effect is too small to trade.
+
+**This is the finding the rebuild existed to produce.** The legacy system reported a 50%
+win rate and positive points; the honest test says these setups are indistinguishable from
+random once hindsight and costs are removed. Learning this cost $0 instead of a $50K
+evaluation.
+
+### Correction to an earlier claim
+An earlier version of this analysis reported "+16.5% edge" for s1_wick_rejection. That was
+**wrong** — a methodology error. Breakeven win rate was derived from the *mean* planned
+R:R (2.73), but a few outlier setups inflated that mean far above the median (1.54).
+Realized wins averaged only 1.3× realized losses. Corrected metrics use realized dollars
+per trade, which is what actually determines whether a strategy is tradeable.
+
+See §J below for what this means and the options from here.
+
+---
+
 ## 1. What this is *supposed* to be (the vision)
 
 Jay's words: *"An ML model that places trades in real time without my input, and learns
@@ -233,3 +266,50 @@ python "src/view_trades.py"
 4. 🟠 Paper trading engine — logs & auto-closes on TP/SL, but on delayed data w/ dupes
 5. ❌ Strategy discovery / self-improvement — **not real yet** (see §3A)
 6. ❌ Live execution — not started; needs broker decision (see §4.1)
+
+---
+
+## J. Where the project stands after the edge measurement (2026-08-08)
+
+### What is solid and worth keeping
+- **The measurement apparatus itself.** `signals_rt.py` (real-time detection),
+  `prop_env.py` (tick replay + Tradeify rules), `measure_edge.py` (honest expectancy),
+  `prop_rules.py` (account rules), 31 passing tests including a no-lookahead guard and a
+  "random agent must lose money" check. This is now a rig that can tell truth from
+  wishful thinking about *any* strategy, in about 20 minutes per idea.
+- **Free tick data pipeline.** 795 sessions USA500 + 386 USATEC, no account, no cost.
+- **The negative result.** Knowing these three setups don't work is worth more than a
+  plausible-looking backtest that would have failed with real money.
+
+### What did NOT survive
+- s1_wick_rejection, s2_orb_retest, s3_zone_session — no edge, individually, combined,
+  on either instrument, or in any tested subgroup.
+- The RL agent trained on raw features learned to **stop trading** (median 0 trades/day).
+  That was the correct response to having no edge available, not a training failure.
+
+### Options from here — 🟡 JAY'S CALL
+
+1. **Test different strategy ideas through the rig.** The infrastructure is the asset; the
+   three strategies were just the first hypotheses. Any new idea can be measured honestly
+   in ~20 min. Cheapest path, keeps everything built so far.
+
+2. **Re-examine the detection rules.** The real-time reimplementation had to make choices
+   the original never specified (how far past a level counts as a wick, how much extension
+   before a retest is valid, how long a setup stays live). If Jay trades these setups
+   differently by eye than the code detects them, the code may be measuring the wrong
+   thing. Worth a conversation about how he actually reads these charts.
+
+3. **Let RL discover patterns instead of gating given ones.** Give the agent richer market
+   features and let it find its own structure rather than accept/reject pre-specified
+   setups. Honest expectation: this usually fails on financial data, and it would need
+   heavy regularization and walk-forward discipline to avoid fooling us.
+
+4. **Validate on real MES/MNQ data before trusting any result.** Everything so far is
+   measured on Dukascopy *index* proxies. Contract-level microstructure differs. Confirming
+   on the actual instrument is required before any live decision regardless of which
+   option above is chosen.
+
+### Not recommended
+Running any of these three strategies on a funded account. The measured expectancy is
+negative-to-zero before accounting for the $2,000 trailing drawdown, which the legacy
+trade log already exceeded by 2.2×.

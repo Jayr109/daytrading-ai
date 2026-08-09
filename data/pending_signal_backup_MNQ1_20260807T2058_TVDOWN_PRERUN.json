@@ -1,0 +1,16 @@
+{
+  "trade_id": "49e1675e-2b16-4502-a884-ad75b316645c",
+  "symbol": "MNQ1",
+  "tv_symbol": "MNQ1!",
+  "direction": 1,
+  "dir_str": "LONG",
+  "entry_price": 29817.75,
+  "sl_price": 29706.375,
+  "tp_price": 29976.822552964586,
+  "rr_ratio": 1.4282608571455535,
+  "prob": 0.6618918776512146,
+  "session": "us",
+  "hour_cst": 9,
+  "timestamp": "2026-08-07T20:58:25.531461+00:00",
+  "note": "Overwritten by MES1 signal_engine run before TV paper trade could be placed (TV unreachable at time of MNQ1 signal, CDP connection failed). Not placed. Preserved by pre-run backup this time to avoid silent loss."
+}

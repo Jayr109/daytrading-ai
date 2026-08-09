@@ -41,6 +41,7 @@ import numpy as np
 import pandas as pd
 from gymnasium import spaces
 
+from signals_rt import SignalBank
 from prop_rules import (
     CONTRACT_SPECS,
     PROXY_TO_CONTRACT,
@@ -57,6 +58,10 @@ BAR_DIR = os.path.join(_ROOT, "data", "bars_1s")
 SESSION_OPEN = "09:30"
 SESSION_CLOSE = "16:00"
 FORCE_FLAT = "15:55"       # close out before the 4:59 PM ET hard deadline
+
+# Detectors are primed from here so their reference levels exist by the open.
+# 07:30 ET = 06:30 CST, comfortably before strategy 3's 07:00 CST zone candle.
+WARMUP_OPEN = "07:30"
 
 # Actions
 ACTION_HOLD = 0
@@ -75,6 +80,8 @@ class EnvConfig:
     target_atr_mult: float = 2.0
     atr_window: int = 300            # seconds for the volatility estimate
     max_steps: int | None = None
+    signal_ttl: int = 300            # seconds a setup stays actionable
+    use_signal_levels: bool = True   # use the setup's own stop/target
 
     # Reward shaping (dollars are divided by reward_scale to keep magnitudes sane)
     reward_scale: float = 100.0
@@ -117,9 +124,9 @@ class PropTradingEnv(gym.Env):
 
         self.account = PropAccount(config=self.prop_config)
 
-        # obs: 12 market/time features + 6 account/position features
+        # obs: 12 market/time + 6 account/position + 6 signal features
         self.observation_space = spaces.Box(
-            low=-np.inf, high=np.inf, shape=(18,), dtype=np.float32
+            low=-np.inf, high=np.inf, shape=(24,), dtype=np.float32
         )
         self.action_space = spaces.Discrete(4)
 
@@ -136,10 +143,19 @@ class PropTradingEnv(gym.Env):
         return sorted(f[:-8] for f in os.listdir(d) if f.endswith(".parquet"))
 
     def _load_day(self, day: str) -> pd.DataFrame:
+        """
+        Load one session, INCLUDING a pre-market warmup window.
+
+        The warmup matters: strategy 3's reference level is the 07:00 CST candle
+        (08:00 ET) and strategy 1 needs completed prior hourly candles. Loading only
+        the 09:30 ET session made those levels unreachable, so S3 could never fire.
+        Warmup bars are used to prime the detectors but are NOT tradeable — `i`
+        starts at the session open.
+        """
         path = os.path.join(BAR_DIR, self.cfg.instrument, f"{day}.parquet")
         bars = pd.read_parquet(path)
         et = bars.tz_convert("America/New_York")
-        session = et.between_time(SESSION_OPEN, SESSION_CLOSE)
+        session = et.between_time(WARMUP_OPEN, SESSION_CLOSE)
         if session.empty:
             return session
 
@@ -188,12 +204,51 @@ class PropTradingEnv(gym.Env):
         self.day = day
         self._bars = bars
         self._flat_idx = self._force_flat_index(bars)
-        self.i = self.cfg.lookback
+        self._session_idx = self._session_open_index(bars)
         self._reset_position()
         self.episode_trades = 0
         self.episode_reward = 0.0
 
+        # Prime the detectors over the warmup window so their reference levels
+        # (prior hourly candles, the 07:00 CST zone, the opening range) exist by
+        # the time trading starts. Warmup bars are never tradeable.
+        self.signals = SignalBank()
+        self.active_signal = None
+        self.signal_age = 999
+        self.i = 0
+        while self.i < max(self._session_idx, self.cfg.lookback):
+            self._feed_detectors(self.i)
+            self.i += 1
+
         return self._observe(), {"day": day, "bars": len(bars)}
+
+    def _session_open_index(self, bars: pd.DataFrame) -> int:
+        et = bars.index.tz_convert("America/New_York")
+        cutoff = pd.Timestamp(f"{et[0].date()} {SESSION_OPEN}", tz="America/New_York")
+        after = np.nonzero(et >= cutoff)[0]
+        return int(after[0]) if len(after) else self.cfg.lookback
+
+    def _feed_detectors(self, idx: int) -> None:
+        """Push one bar through the signal detectors and track the newest setup."""
+        bars = self._bars
+        ts_utc = bars.index[idx].to_pydatetime()
+        ts_cst = bars.index[idx].tz_convert("America/Chicago").to_pydatetime()
+        row = bars.iloc[idx]
+
+        fired = self.signals.update(
+            ts_utc, ts_cst,
+            float(row["open"]), float(row["high"]),
+            float(row["low"]), float(row["close"]),
+        )
+        if fired:
+            self.active_signal = fired[0]
+            self.signal_age = 0
+        elif self.active_signal is not None:
+            self.signal_age += 1
+            # A setup goes stale if untaken for a while.
+            if self.signal_age > self.cfg.signal_ttl:
+                self.active_signal = None
+                self.signal_age = 999
 
     def _force_flat_index(self, bars: pd.DataFrame) -> int:
         et = bars.index.tz_convert("America/New_York")
@@ -223,6 +278,7 @@ class PropTradingEnv(gym.Env):
         end = min(self.i + cfg.decision_interval, len(bars) - 1)
         while self.i < end:
             self.i += 1
+            self._feed_detectors(self.i)
             if self.position != 0:
                 self.bars_in_trade += 1
                 hit = self._check_exit(self.i, info)
@@ -273,7 +329,19 @@ class PropTradingEnv(gym.Env):
             return 0.0
 
         direction = 1 if action == ACTION_LONG else -1
-        stop_dist = max(atr * self.cfg.stop_atr_mult, self.cspec["tick_size"] * 4)
+
+        # Prefer the live setup's own structural stop/target — that geometry is
+        # what gave the strategy its measured edge. Fall back to ATR only when the
+        # agent trades without a setup on the table.
+        sig = self.active_signal
+        target_dist = None
+        if (self.cfg.use_signal_levels and sig is not None
+                and sig.direction == direction):
+            stop_dist = max(abs(price - sig.stop), self.cspec["tick_size"] * 2)
+            target_dist = max(abs(sig.target - price), self.cspec["tick_size"] * 2)
+        else:
+            stop_dist = max(atr * self.cfg.stop_atr_mult, self.cspec["tick_size"] * 4)
+
         risk_per_contract = stop_dist * self.cspec["dollars_per_point"]
 
         size = self.account.max_size_allowed(risk_per_contract)
@@ -283,14 +351,18 @@ class PropTradingEnv(gym.Env):
         slip = self.cfg.slippage_ticks * self.cspec["tick_size"]
         fill = price + direction * slip     # pay the spread/slippage
 
+        if target_dist is None:
+            target_dist = stop_dist * (
+                self.cfg.target_atr_mult / self.cfg.stop_atr_mult
+            )
+
         self.position = direction * size
         self.entry_price = fill
         self.stop_price = fill - direction * stop_dist
-        self.target_price = fill + direction * stop_dist * (
-            self.cfg.target_atr_mult / self.cfg.stop_atr_mult
-        )
+        self.target_price = fill + direction * target_dist
         self.bars_in_trade = 0
         self.episode_trades += 1
+        self.active_signal = None        # consume the setup
 
         info["entered"] = {
             "dir": direction, "size": size, "price": round(fill, 2),
@@ -397,7 +469,25 @@ class PropTradingEnv(gym.Env):
             float(a.trading_days) / max(self.prop_config.min_trading_days, 1),
         ]
 
-        obs = np.array(market + acct, dtype=np.float32)
+        # --- signal features: what setup is on the table right now ---
+        sig = self.active_signal
+        if sig is None:
+            signal = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        else:
+            risk_pts = max(abs(sig.price - sig.stop), 1e-9)
+            risk_usd = risk_pts * self.cspec["dollars_per_point"]
+            strat_id = {"s1_wick_rejection": 1.0, "s2_orb_retest": 2.0,
+                        "s3_zone_session": 3.0}.get(sig.strategy, 0.0)
+            signal = [
+                1.0,                                    # a setup is live
+                float(sig.direction),
+                min(sig.rr, 10.0) / 10.0,
+                sig.strength,
+                risk_usd / max(self.prop_config.max_risk_per_trade, 1.0),
+                strat_id / 3.0,
+            ]
+
+        obs = np.array(market + acct + signal, dtype=np.float32)
         return np.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0)
 
     # -------------------------------------------------------------- render
