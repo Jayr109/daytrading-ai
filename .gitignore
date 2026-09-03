@@ -226,3 +226,7 @@ models/vecnorm_*.pkl
 .env
 .env.*
 credentials.json
+
+# Local agent/editor tooling
+.claude/
+**/.claude/
