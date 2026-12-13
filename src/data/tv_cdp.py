@@ -17,7 +17,7 @@ HOW IT WORKS
 TradingView Desktop is an Electron app, so it exposes CDP. The charting library
 keeps loaded bars in a PlotList on the active series, and `requestMoreData(n)`
 pulls more history from TradingView's servers. We drive both over CDP from Python,
-so no Claude session sits in the loop and no data passes through a chat context.
+so no agent session sits in the loop and no data passes through a chat context.
 
     TradingView Desktop (--remote-debugging-port=9222)
             │ CDP  (Runtime.evaluate)

@@ -75,7 +75,7 @@ above. Here is the real pipeline:
                                                                     │
                                           ┌─────────────────────────┘
                                           ▼
-                    A SCHEDULED CLAUDE AGENT (not the model!) wakes up hourly,
+                    A SCHEDULED AI AGENT (not the model!) wakes up hourly,
                     reads pending_signal.json, and tries to click Buy/Sell in the
                     TradingView desktop app via UI-automation tools.
 ```
@@ -85,7 +85,7 @@ above. Here is the real pipeline:
 | Part | Where | What it does |
 |---|---|---|
 | **Python engine** | `src/` | Fetches bars, builds features, trains models, generates signals, logs paper trades, checks TP/SL on open trades. |
-| **Scheduled Claude agents** | `~/.claude/scheduled-tasks/` | 4 cron routines that *run* the Python and then drive TradingView's UI. **The "autonomy" lives here, not in the model.** |
+| **Scheduled AI agents** | local scheduled tasks | 4 cron routines that *run* the Python and then drive TradingView's UI. **The "autonomy" lives here, not in the model.** |
 | **TradingView** | local desktop app | Where paper orders are actually placed, by the agent clicking buttons. |
 
 ### The strategies
@@ -119,7 +119,7 @@ already have. **Net effect: the weekly retrain produces essentially the same mod
 "learns from its own trades" loop is, today, cosmetic.
 
 ### 🔴 B. The "autonomous trader" is really a cron'd LLM clicking a UI
-The model never places a trade. It writes a JSON file, and a scheduled Claude agent reads
+The model never places a trade. It writes a JSON file, and a scheduled AI agent reads
 it and *manually drives the TradingView app*. That's fragile: it depends on TradingView
 being open, logged in, on the right chart, with the UI in the expected state. When any of
 that fails, the trade is silently dropped (see C).

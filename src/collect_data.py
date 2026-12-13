@@ -3,12 +3,12 @@ collect_data.py
 
 Pulls historical OHLCV bars from TradingView via the MCP and saves them to
 data/raw/ as CSV files. This script is meant to be run interactively through
-Claude Code, which has access to the TradingView MCP tools.
+an AI coding agent that has access to the TradingView MCP tools.
 
 Usage:
-    Run this module from a Claude Code session. Claude will call the MCP tools
+    Run this module from an agent session. The agent calls the MCP tools
     directly and write the resulting CSVs. This file defines the configuration
-    and helper logic — the actual MCP calls are made by Claude.
+    and helper logic — the actual MCP calls are made by the agent.
 
 Symbols:    MNQ1!, MES1!
 Timeframes: 1H, 15M, 5M
@@ -98,7 +98,7 @@ def load_bars(symbol: str, timeframe_label: str) -> pd.DataFrame:
     if not path.exists():
         raise FileNotFoundError(
             f"No data file found at {path}. "
-            f"Run data collection first via Claude + TradingView MCP."
+            f"Run data collection first via the TradingView MCP tools."
         )
 
     df = pd.read_csv(path, index_col="datetime", parse_dates=True)
@@ -107,11 +107,11 @@ def load_bars(symbol: str, timeframe_label: str) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# Collection instructions for Claude
+# Collection instructions for the agent
 # ---------------------------------------------------------------------------
 
 COLLECTION_GUIDE = """
-DATA COLLECTION INSTRUCTIONS (for Claude Code + TradingView MCP)
+DATA COLLECTION INSTRUCTIONS (for an AI agent + TradingView MCP)
 =================================================================
 
 For each symbol and timeframe below, run these MCP steps:

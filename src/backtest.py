@@ -226,7 +226,7 @@ def main(strategy: str = "all", threshold: float = 0.55, use_model: bool = True)
         mes_5m  = load_bars("MES1!", "5M")
     except FileNotFoundError as e:
         print(f"\nERROR: {e}")
-        print("Run data collection first via Claude + TradingView MCP.")
+        print("Run data collection first via the TradingView MCP tools.")
         return
 
     if strategy in ("1", "all"):

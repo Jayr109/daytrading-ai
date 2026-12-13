@@ -227,9 +227,6 @@ models/vecnorm_*.pkl
 .env.*
 credentials.json
 
-# Local agent/editor tooling
-.claude/
-**/.claude/
 
 # Stale nested copy of the original project (its own git repo); kept local only
 /DayTrading_AI/

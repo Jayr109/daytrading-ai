@@ -185,7 +185,7 @@ def main(strategy: str = "all"):
         mes_5m  = load_bars("MES1!", "5M")
     except FileNotFoundError as e:
         print(f"\nERROR: {e}")
-        print("Run data collection first. Ask Claude to pull OHLCV data via TradingView MCP.")
+        print("Run data collection first. Pull OHLCV data via the TradingView MCP tools.")
         return
 
     if strategy in ("1", "all"):
