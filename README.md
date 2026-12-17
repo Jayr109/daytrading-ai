@@ -8,7 +8,59 @@ It began as an XGBoost classifier for three chart setups on MES and MNQ micro fu
 The early backtests looked profitable. This repository is what came from checking that
 result properly.
 
-## Result
+## Autobot: the hands-off system (`autobot/`)
+
+A self-running bot that trades only MES and MNQ, learns from its own mistakes, and is
+judged on one thing: how often it would pass a Tradeify Select $50K evaluation and keep
+collecting payouts afterward.
+
+```powershell
+.\scripts\start_bot.ps1          # starts the daemon and the dashboard (http://127.0.0.1:8765)
+.\scripts\stop_bot.ps1           # stops both
+.\scripts\install_autostart.ps1  # optional: start at every logon, watchdog every 30 min
+```
+
+Runtime state (models, ledgers, logs, dashboard data) lives in `%LOCALAPPDATA%\autobot\state`,
+outside OneDrive, because research rewrites it every few minutes.
+
+**Run it without your PC:** [docs/DEPLOY.md](docs/DEPLOY.md) moves the bot, with everything it has
+learned, to a free or cheap Linux server (Oracle Cloud Always Free, Azure for Students, or a
+GitHub Student Pack credit) with one command: `.\deploy\push_to_server.ps1`.
+
+**How it works**
+
+| Piece | What it does |
+|---|---|
+| `evolve.py` | A population of 32 agents, evaluated in parallel. Each agent is a genome: symbol, model type (gradient boosting or ridge), which feature groups it watches, stop/target/hold, trading window, how selective it is, sizing, daily stop and profit cap. The best breed, the rest are replaced by mutants, crossovers and fresh random agents. |
+| `agent.py` | An agent predicts the result (in R) of a long and a short bracket trade every candidate minute. **Learning from mistakes:** it replays its training days out of fold, finds the trades it lost, up-weights those minutes in its final fit, and blocks contexts (time of day × direction, trend, volatility, opening range) whose losses are statistically persistent. Each block becomes a plain-English lesson on the dashboard. |
+| `features.py`, `events.csv` | What agents can see, all past-only: price momentum, mean reversion, prior-day levels, opening range, volatility and time of day; the **overnight session** (where the market traded from 6 PM to 9:30 AM, and where it opens relative to that range); the **other index** minute by minute (MES agents watch MNQ and vice versa); and **scheduled news days** (Fed decisions, CPI, jobs reports) from official Fed and BLS calendars for 2016-2027. Update `events.csv` once a year. |
+| `prop.py` | Tradeify Select 50K, eval through funded Flex payouts: $3,000 target, $2,000 end-of-day trailing floor that locks at $50,100, 40% consistency, intraday breach, 5 winning days per payout, 50% of profit capped at $2,500, 90% split. Pass rates come from bootstrapped sequences of each agent's real trading days. |
+| Random twin | Every agent is compared with itself trading at random times and directions on the same days with the same sizing. Random trading passes sometimes; only the gap is skill. |
+| `forward.py` | The squad (top agents) trades every new real MES/MNQ futures day on paper, refits every 5 days with its new mistakes, and runs chronological paper evaluations and funded accounts. |
+| `live.py` | Minute-by-minute runner with the same features, model and fills as research (a test checks they match to the cent). Paper broker, direct Tradovate API, or a webhook bridge (TradersPost or PickMyTrade). Hard caps on micros and daily loss, flat by 15:55 ET (12:55 on half days). |
+| `daemon.py` | Runs research overnight and on weekends, a session during market hours, and after the close: pull the day's bars, forward test, write the journal, refresh the dashboard. |
+| `report.py`, `web/` | The dashboard: what the bot is doing right now (Today), every paper trade (a day chart with entry and exit markers, and a filterable trade log with prices, results and the model's reasoning), verdict, growth per generation, every squad agent's pass rate against its random twin, forward results, live-gate checklist, lessons learned, journal, leaderboard, data and health. |
+
+**Splits.** Selection uses walk-forward validation. Each agent is retrained three times,
+each time on all history before a validation block, and is scored on the three blocks
+(40-53%, 53-66% and 66-80% of history). Its worst block is its fitness, so one lucky stretch
+cannot carry it. The last 20% is a holdout that is reported but never used to choose
+anything. Real futures days after the history ends are the forward test.
+
+**Real money.** The bot trades on paper until an agent clears every check on the dashboard's live
+gate: 150+ holdout trades with positive expectancy (p < 0.05), a holdout pass rate 10+ points
+above its random twin, positive expected dollars per attempt, and on real futures days traded
+on paper after it was frozen: 20+ days, 50+ trades, profitable with p < 0.10, and better than
+its random twin on those same days. Even then, real orders need you to copy `.env.example` to
+`.env`, add credentials, and set `AUTOBOT_LIVE=true`. Creating a file named `STOP_TRADING`
+in the project folder flattens and halts trading at once.
+
+**Verify these yourself.** Tradeify's help centre refuses automated reads, so the rule
+numbers in `autobot/config.py` come from third-party summaries dated October 2026 and are
+listed on the dashboard as unverified. Tradeify allows personal, non-HFT bots that you own,
+and may ask for proof. Check the current policy before going live.
+
+## Result (original three strategies)
 
 None of the three strategies has a measurable edge.
 

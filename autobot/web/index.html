@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autobot · MES/MNQ · Tradeify Select 50K</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface-1: #fcfcfb; --card: #ffffff;
+  --text-primary: #0b0b0b; --text-secondary: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --series-1: #2a78d6; --series-2: #eb6834;
+  --good: #0ca30c; --good-text: #006300; --warning: #fab219; --critical: #d03b3b;
+  --wash: rgba(42,120,214,0.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface-1: #1a1a19; --card: #1a1a19;
+    --text-primary: #f0efec; --text-secondary: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5; --series-2: #d95926; --good-text: #0ca30c;
+    --wash: rgba(57,135,229,0.10);
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface-1: #1a1a19; --card: #1a1a19;
+  --text-primary: #f0efec; --text-secondary: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --series-1: #3987e5; --series-2: #d95926; --good-text: #0ca30c;
+  --wash: rgba(57,135,229,0.10);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 20px 24px 60px; }
+.wrap { max-width: 1280px; margin: 0 auto; }
+header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+h1 { font-size: 20px; margin: 0; font-weight: 650; }
+h2 { font-size: 15px; margin: 28px 0 10px; font-weight: 650; }
+h3 { font-size: 14px; margin: 0 0 6px; font-weight: 650; }
+.sub { color: var(--text-secondary); }
+.muted { color: var(--muted); font-size: 12px; }
+.badge { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border);
+  border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; background: var(--card); }
+.spacer { flex: 1; }
+button { font: inherit; background: var(--card); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.verdict { display: flex; gap: 12px; align-items: flex-start; }
+.verdict .icon { font-size: 18px; line-height: 1.2; }
+.verdict b { font-size: 16px; }
+.grid { display: grid; gap: 12px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 12px; }
+.kpi .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--text-secondary); font-size: 12px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+.chart { width: 100%; height: 220px; position: relative; }
+.chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
+.legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+.tip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 8px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  white-space: nowrap; display: none; z-index: 5; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-size: 13px; vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+td.n, th.n { text-align: right; }
+.checks { list-style: none; padding: 0; margin: 6px 0 0; }
+.checks li { display: flex; gap: 8px; padding: 3px 0; font-size: 13px; }
+.ok { color: var(--good-text); font-weight: 700; }
+.no { color: var(--critical); font-weight: 700; }
+.agent { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; }
+@media (max-width: 900px) { .agent, .two { grid-template-columns: 1fr; } }
+.stat-row { display: flex; gap: 18px; flex-wrap: wrap; margin: 6px 0; }
+.stat-row div { font-size: 12px; color: var(--text-secondary); }
+.stat-row b { display: block; font-size: 16px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+ul.plain { margin: 6px 0; padding-left: 18px; }
+ul.plain li { margin: 3px 0; }
+.journal p { margin: 4px 0 12px; }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 8px; }
+.err { color: var(--critical); }
+.controls { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; }
+select { font: inherit; background: var(--card); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
+tr.skip td { color: var(--muted); }
+.watch { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin: 8px 0; }
+.tag { font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 0 6px; margin-left: 6px; }
+</style>
+</head>
+<body>
+<div class="viz-root"><div class="wrap">
+  <header>
+    <h1>Autobot</h1>
+    <span class="sub">MES &amp; MNQ micro futures · Tradeify Select $50K</span>
+    <span id="mode" class="badge">…</span>
+    <span id="phase" class="badge">…</span>
+    <span class="spacer"></span>
+    <span id="updated" class="muted"></span>
+    <button id="theme" title="Switch light/dark">◐</button>
+  </header>
+
+  <div id="verdict" class="card verdict"></div>
+  <div id="kpis" class="grid kpis"></div>
+
+  <h2>Growth: is evolution finding better agents?</h2>
+  <div class="grid two">
+    <div class="card"><h3>Fitness per generation</h3>
+      <div class="muted">Expected $ per Tradeify attempt plus how much it beats random entries, on its worst of three walk-forward validation blocks.</div>
+      <div id="c-fit" class="chart"></div></div>
+    <div class="card"><h3>Best agent's pass rate on data it never trained on</h3>
+      <div class="muted">Holdout window, Monte Carlo eval attempts, against the same agent trading at random times.</div>
+      <div id="c-pass" class="chart"></div></div>
+  </div>
+
+  <h2>Today</h2>
+  <div id="live" class="card"></div>
+
+  <h2>Trades</h2>
+  <div class="card">
+    <div class="controls">
+      <label>Symbol <select id="tc-sym"></select></label>
+      <label>Day <select id="tc-day"></select></label>
+      <span class="muted" id="tc-note"></span>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--text-secondary)"></i>Price (1-minute close)</span>
+      <span><b style="color:var(--series-1)">▲</b> long entry</span>
+      <span><b style="color:var(--series-2)">▼</b> short entry</span>
+      <span><b style="color:var(--good-text)">●</b> exit, won</span>
+      <span><b style="color:var(--critical)">●</b> exit, lost</span>
+    </div>
+    <div id="tc-chart" class="chart" style="height:300px"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <div class="controls">
+      <h3 style="margin:0">Trade log</h3>
+      <label>Agent <select id="tl-agent"><option value="">all</option></select></label>
+      <label>Symbol <select id="tl-sym"><option value="">all</option><option>MES</option><option>MNQ</option></select></label>
+      <label>Result <select id="tl-res"><option value="">all</option><option value="won">won</option><option value="lost">lost</option><option value="skipped">not taken</option></select></label>
+      <span class="muted" id="tl-sum"></span>
+    </div>
+    <div style="overflow-x:auto"><table id="tl"></table></div>
+    <button id="tl-more" style="margin-top:8px">Show more</button>
+  </div>
+
+  <h2>The squad: agents trading real futures days on paper</h2>
+  <div id="squad" class="grid"></div>
+
+  <h2>What it has learned</h2>
+  <div class="grid two">
+    <div class="card"><h3>Mistakes the top agents learned to avoid</h3>
+      <div class="muted">Each agent replays its training days out of sample, groups its losing trades by context, and blocks contexts that keep losing.</div>
+      <table id="lessons"></table></div>
+    <div class="card"><h3>What separates the best agents from the rest</h3><ul id="insights" class="plain"></ul></div>
+  </div>
+
+  <h2>Journal</h2>
+  <div id="journal" class="card journal"></div>
+
+  <h2>Leaderboard (best 20 ever, by validation fitness)</h2>
+  <div class="card" style="overflow-x:auto"><table id="lb"></table></div>
+
+  <h2>Things you should know</h2>
+  <div class="grid two">
+    <div class="card"><h3>Needs you</h3><ul id="needs" class="plain"></ul>
+      <h3 style="margin-top:14px">Rules assumed but not verified with Tradeify</h3><ul id="unverified" class="plain"></ul></div>
+    <div class="card"><h3>System health</h3><div id="health"></div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>How to read this page</h3>
+    <ul class="plain">
+      <li><b>Pass rate</b> is the share of simulated Tradeify Select 50K evaluations that reach +$3,000 without touching the $2,000 end-of-day trailing floor, with the 40% consistency rule and at most 40 trading days. Each attempt starts on a random day and replays the agent's actual trades.</li>
+      <li><b>Random twin</b>: the same agent with the same days, the same number of trades, and the same sizing, but random entry times and directions. Even random trading passes sometimes. Only the gap between the two is skill.</li>
+      <li><b>Validation</b> is walk-forward: each agent is retrained before each of three blocks of history and scored on its worst block. <b>Holdout</b> is the last 20% of history. No agent is ever chosen by its holdout score. <b>Forward</b> days are real MES/MNQ sessions after the history ends, traded on paper by a frozen agent that refits every 5 days.</li>
+      <li><b>Live gate</b>: real orders need every check green, plus credentials and <code>AUTOBOT_LIVE=true</code> in <code>.env</code>. Create a file named <code>STOP_TRADING</code> in the project folder to flatten and halt at any time.</li>
+      <li>Every figure is after commission ($1.50 round trip per micro) and one tick of slippage on every fill. Nothing here is investment advice.</li>
+    </ul></div>
+</div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = (x) => x == null ? "–" : (100 * x).toFixed(0) + "%";
+const usd = (x, sign=false) => x == null ? "–" : (sign && x > 0 ? "+" : x < 0 ? "−" : "") + "$" + Math.abs(x).toLocaleString(undefined, {maximumFractionDigits: 0});
+const css = (v) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+
+// ---------------------------------------------------------------- theme
+(function () {
+  const saved = localStorage.getItem("autobot-theme");
+  if (saved) document.documentElement.dataset.theme = saved;
+  $("theme").onclick = () => {
+    const dark = css("color-scheme") === "dark";
+    document.documentElement.dataset.theme = dark ? "light" : "dark";
+    localStorage.setItem("autobot-theme", document.documentElement.dataset.theme);
+    if (window._state) render(window._state);
+  };
+})();
+
+// ---------------------------------------------------------------- line chart with crosshair tooltip
+function lineChart(el, xs, series, fmt = (v) => v.toFixed(0), opts = {}) {
+  el.innerHTML = "";
+  const prev = el.previousElementSibling;
+  if (prev && prev.classList.contains("legend")) prev.remove();
+  const valid = series.filter(s => s.values.some(v => v != null));
+  if (!xs.length || !valid.length) { el.innerHTML = '<div class="muted" style="padding:40px 0">No data yet.</div>'; return; }
+  if (series.length > 1) {          // >= 2 series: legend always present, plus direct end labels
+    const lg = document.createElement("div"); lg.className = "legend";
+    lg.innerHTML = series.map(s => `<span><i style="background:${css(s.color)}"></i>${esc(s.name)}</span>`).join("");
+    el.before(lg);
+  }
+  const W = el.clientWidth || 500, H = el.clientHeight || 220, L = 52, R = 70, T = 8, B = 24;
+  const all = valid.flatMap(s => s.values).filter(v => v != null).concat(opts.refs || []);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (opts.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if (opts.minSpan && hi - lo < opts.minSpan) hi = lo + opts.minSpan;   // e.g. % charts stuck at 0
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.08; hi += pad; if (!(opts.floor0 && lo >= 0)) lo -= pad;
+  const x = (i) => L + (xs.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (xs.length - 1));
+  const y = (v) => T + (hi - v) * (H - T - B) / (hi - lo);
+  const ticks = 4, svgNS = "http://www.w3.org/2000/svg";
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="${svgNS}">`;
+  for (let k = 0; k <= ticks; k++) {
+    const v = lo + (hi - lo) * k / ticks, yy = y(v);
+    s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="${css("--grid")}" stroke-width="1"/>`;
+    s += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">${esc(fmt(v))}</text>`;
+  }
+  if (opts.zero && lo < 0 && hi > 0) s += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="${css("--axis")}" stroke-width="1"/>`;
+  const step = Math.max(1, Math.ceil(xs.length / 6));
+  xs.forEach((lab, i) => { if (i % step === 0 || i === xs.length - 1)
+    s += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${esc(lab)}</text>`; });
+  for (const r of (opts.refLines || [])) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(r.v)}" y2="${y(r.v)}" stroke="${css("--muted")}" stroke-dasharray="4 4" stroke-width="1"/>`;
+    s += `<text x="${W - R + 4}" y="${y(r.v) + 4}" font-size="11" fill="${css("--text-secondary")}">${esc(r.label)}</text>`;
+  }
+  const used = [];
+  for (const se of series) {
+    const pts = se.values.map((v, i) => v == null ? null : [x(i), y(v)]);
+    let d = "", pen = false;
+    pts.forEach(p => { if (!p) { pen = false; return; } d += (pen ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); pen = true; });
+    s += `<path d="${d}" fill="none" stroke="${css(se.color)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (xs.length <= 40) pts.forEach(p => p && (s += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${css(se.color)}" stroke="${css("--card")}" stroke-width="2"/>`));
+    const lastI = se.values.map((v, i) => v == null ? -1 : i).filter(i => i >= 0).pop();
+    if (series.length <= 4 && lastI != null) {
+      let ly = y(se.values[lastI]) + 4;
+      while (used.some(u => Math.abs(u - ly) < 12)) ly -= 12;      // nudge colliding end labels apart (upward)
+      used.push(ly);
+      s += `<text x="${x(lastI) + 6}" y="${ly}" font-size="11" fill="${css("--text-secondary")}">${esc(se.short || se.name)}</text>`;
+    }
+  }
+  s += `<line id="xh" y1="${T}" y2="${H - B}" stroke="${css("--axis")}" stroke-width="1" visibility="hidden"/>`;
+  s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>`;
+  el.innerHTML = s;
+  const tip = document.createElement("div"); tip.className = "tip"; el.appendChild(tip);
+  const svg = el.querySelector("svg"), xh = svg.querySelector("#xh");
+  svg.addEventListener("mousemove", (e) => {
+    const r = svg.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(xs.length - 1, Math.round((mx - L) / ((W - L - R) / Math.max(1, xs.length - 1)))));
+    xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>${esc(xs[i])}</b><br>` + series.map(se =>
+      `<span style="color:${css(se.color)}">●</span> ${esc(se.name)}: <b>${se.values[i] == null ? "–" : esc(fmt(se.values[i]))}</b>`).join("<br>");
+    tip.style.display = "block";
+    const px = x(i) * r.width / W; tip.style.left = Math.min(px + 12, r.width - tip.offsetWidth - 4) + "px"; tip.style.top = "6px";
+  });
+  svg.addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); });
+}
+
+// ---------------------------------------------------------------- sections
+function render(st) {
+  window._state = st;
+  if (st.error) { $("verdict").innerHTML = `<span class="err">Dashboard error: ${esc(st.error)}</span>`; return; }
+  const status = st.status || {};
+  $("mode").innerHTML = st.mode === "LIVE" ? "● LIVE ORDERS" : "○ PAPER ONLY";
+  $("mode").title = status.mode_reason || "";
+  $("phase").textContent = ({research: "Researching", session: "Trading session", end_of_day: "End-of-day review",
+    session_idle: "Session (waiting)"}[status.phase] || status.phase || "Not running") +
+    (status.phase_until ? " until " + status.phase_until.slice(11, 16) + " ET" : "");
+  $("updated").textContent = "Updated " + st.updated + (status.heartbeat ? " · heartbeat " + status.heartbeat.slice(11, 19) : "");
+
+  const v = st.verdict, icon = {green: "✔", amber: "▲", red: "✖"}[v.level];
+  const col = {green: "--good-text", amber: "--text-primary", red: "--critical"}[v.level];
+  $("verdict").innerHTML = `<span class="icon" style="color:${css(col)}">${icon}</span>
+    <div><b>${esc(v.headline)}</b><div class="sub">${esc(v.detail)}</div></div>`;
+
+  const k = st.kpis;
+  const tiles = [
+    [k.generations, "generations evolved"],
+    [k.agents_evaluated, "agents tested"],
+    [pct(k.best_holdout_pass), `best holdout pass rate (random twin: ${pct(k.best_holdout_random)})`],
+    [k.forward_days, "real futures days traded on paper"],
+    [`${k.paper_passes} / ${k.paper_attempts}`, "paper evals passed / finished"],
+    [k.paper_payouts, "paper payouts collected"],
+  ];
+  $("kpis").innerHTML = tiles.map(([val, l]) => `<div class="card kpi"><div class="v">${esc(val)}</div><div class="l">${esc(l)}</div></div>`).join("");
+
+  const h = st.history || [];
+  const gx = h.map(e => "G" + e.gen);
+  lineChart($("c-fit"), gx, [
+    {name: "Best agent", short: "best", color: "--series-1", values: h.map(e => e.best_fitness)},
+    {name: "Median agent", short: "median", color: "--series-2", values: h.map(e => e.median_fitness)},
+  ], (x) => "$" + x.toFixed(0), {zero: true});
+  lineChart($("c-pass"), gx, [
+    {name: "Best agent", short: "agent", color: "--series-1", values: h.map(e => 100 * e.best_holdout_pass)},
+    {name: "Its random twin", short: "random", color: "--series-2", values: h.map(e => 100 * e.best_holdout_random_pass)},
+  ], (x) => x.toFixed(0) + "%", {zero: true, floor0: true, minSpan: 10});
+
+  renderSquad(st);
+  const L = st.common_lessons || [];
+  $("lessons").innerHTML = L.length ? `<tr><th>Lesson</th><th class="n">Agents</th><th class="n">Avg result there</th></tr>` +
+    L.map(l => `<tr><td>${esc(l.rule)}</td><td class="n">${l.agents} of ${l.of}</td><td class="n">${l.avg_r.toFixed(2)}R</td></tr>`).join("")
+    : `<tr><td class="muted">No lessons yet.</td></tr>`;
+  $("insights").innerHTML = (st.insights || []).map(i => `<li>${esc(i)}</li>`).join("");
+  renderLive(st.live);
+  $("journal").innerHTML = (st.journal || []).length ? st.journal.map(j =>
+    `<div><b>${esc(j.date)}</b><span class="tag">${esc(j.verdict || "")}</span><p>${esc(j.narrative || "")}</p></div>`).join("")
+    : '<div class="muted">The first entry is written after the next trading session closes.</div>';
+  renderLeaderboard(st.leaderboard || []);
+  $("needs").innerHTML = st.needs_you.map(n => `<li><b>${esc(n.what)}</b>: <span class="sub">${esc(n.why)}</span></li>`).join("");
+  $("unverified").innerHTML = st.unverified.map(u => `<li class="sub">${esc(u)}</li>`).join("");
+  renderHealth(st);
+}
+
+function renderSquad(st) {
+  const el = $("squad");
+  if (!st.squad.length) { el.innerHTML = '<div class="card muted">No agents in the squad yet. The first ones join after the first generation finishes.</div>'; return; }
+  el.innerHTML = "";
+  st.squad.forEach((a, n) => {
+    const f = a.forward, cur = f && f.current;
+    const card = document.createElement("div"); card.className = "card";
+    const gates = a.gates.map(g => `<li><span class="${g.ok ? "ok" : "no"}">${g.ok ? "✔ pass" : "✖ not yet"}</span><span>${esc(g.check)} <span class="muted">${esc(g.detail)}</span></span></li>`).join("");
+    card.innerHTML = `
+      <h3>Agent ${esc(a.id)} <span class="tag">${esc(a.genome.symbol)}</span>${a.cleared ? '<span class="tag ok">cleared for live</span>' : ""}</h3>
+      <div class="sub" style="font-size:13px">${esc(a.describe)}</div>
+      <div class="agent" style="margin-top:10px">
+        <div>
+          <div class="muted">Holdout ${esc(a.holdout.from)} → ${esc(a.holdout.to)} (never used to select it)</div>
+          <div class="stat-row">
+            <div><b>${pct(a.holdout.pass)}</b>pass rate</div>
+            <div><b>${pct(a.holdout.random_pass)}</b>random twin</div>
+            <div><b>${usd(a.holdout.ev, true)}</b>expected per attempt</div>
+            <div><b>${a.holdout.payouts_per_pass.toFixed(1)}</b>payouts per pass</div>
+            <div><b>${a.holdout.trades}</b>trades</div>
+            <div><b>${usd(a.holdout.per_trade, true)}</b>per trade, 1 micro (p=${a.holdout.p.toFixed(2)})</div>
+          </div>
+          <div class="muted">Cumulative holdout P&amp;L, 1 micro</div>
+          <div class="chart" id="h-${n}" style="height:150px"></div>
+        </div>
+        <div>
+          <div class="muted">Forward test on real ${esc(a.genome.symbol)} futures${f ? ` · ${f.days} days, ${esc(f.first_day)} → ${esc(f.last_day)} · refit ${f.refits}×` : ""}</div>
+          ${f ? `<div class="stat-row">
+            <div><b>${f.stats.trades}</b>trades</div>
+            <div><b>${usd(f.stats.per_trade, true)}</b>per trade (random ${usd(f.random_stats.per_trade, true)})</div>
+            <div><b>${f.attempts_passed} / ${f.attempts_finished}</b>evals passed / finished</div>
+            <div><b>${cur ? esc(cur.result) + (cur.active ? "" : " (ended)") : "–"}</b>${cur ? "current account " + usd(cur.balance) + ", floor " + usd(cur.floor) : ""}</div>
+          </div>
+          <div class="chart" id="f-${n}" style="height:150px"></div>` : '<div class="muted" style="padding:30px 0">Starts at the next end-of-day review.</div>'}
+        </div>
+        <div>
+          <h3>Live gate</h3><ul class="checks">${gates}</ul>
+        </div>
+        <div>
+          <h3>What it learned to avoid</h3>
+          ${(f && f.lessons && f.lessons.length ? f.lessons : a.lessons).slice(0, 5).map(l => `<div style="font-size:13px">• ${esc(l.rule)} <span class="muted">${esc(l.evidence)}</span></div>`).join("") || '<div class="muted">No blocking lessons: none of its contexts lost often enough to rule out.</div>'}
+          <h3 style="margin-top:10px">What it watches most</h3>
+          <div class="muted">${a.importances.map(([k, v]) => `${esc(k)} ${v.toFixed(2)}`).join(" · ")}</div>
+          ${f && f.recent_trades.length ? `<details><summary>Recent paper trades</summary><table>
+            <tr><th>Day</th><th>Time</th><th>Side</th><th class="n">$</th><th>Why</th></tr>
+            ${f.recent_trades.slice().reverse().map(t => `<tr><td>${esc(t.day)}</td><td>${clock(t.t + 1)}</td><td>${esc(t.side)}</td>
+              <td class="n">${usd(t.usd, true)}</td><td class="muted">model expected ${t.pred_r.toFixed(2)}R · ${esc(t.ctx.join("; "))}</td></tr>`).join("")}</table></details>` : ""}
+        </div>
+      </div>`;
+    el.appendChild(card);
+    lineChart(card.querySelector(`#h-${n}`), a.holdout.curve.map((_, i) => "d" + (i + 1)),
+      [{name: "Agent", color: "--series-1", values: a.holdout.curve}], (x) => "$" + x.toFixed(0), {zero: true});
+    if (f) {
+      let ca = 0, cr = 0;
+      const days = f.daily.map(d => d[0].slice(5));
+      const agent = f.daily.map(d => (ca += d[1])), rnd = f.daily.map(d => (cr += d[2]));
+      lineChart(card.querySelector(`#f-${n}`), days, [
+        {name: "Agent, cumulative $ (1 micro)", short: "agent", color: "--series-1", values: agent},
+        {name: "Random twin", short: "random", color: "--series-2", values: rnd}], (x) => "$" + x.toFixed(0), {zero: true});
+    }
+  });
+}
+
+function clock(m) { const t = 570 + m; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }
+
+function renderLive(live) {
+  if (!live) { $("live").innerHTML = '<div class="muted">No session has run yet. During market hours (9:30–16:00 ET) the agent with the best real-day record per symbol trades minute by minute here.</div>'; return; }
+  const today = new Date().toLocaleDateString("en-CA", {timeZone: "America/New_York"});
+  const stale = !String(live.updated || "").startsWith(today);
+  const watch = Object.entries(live.watch || {}).map(([sym, w]) => `<div class="card">
+      <h3>${esc(sym)} <span class="tag">agent ${esc(w.agent)}</span></h3>
+      <div><b>${esc(w.status || "")}</b></div>
+      <div class="muted">${w.last_bar ? "last bar " + esc(w.last_bar) + " ET" + (w.price ? " · price " + esc(w.price) : "") : ""}
+        ${w.last_check ? " · checked " + esc(w.last_check) + ": best idea " + esc(w.best_side) + " predicted " + Number(w.predicted_r).toFixed(2) + "R, needs " + Number(w.needs_r).toFixed(2) + "R" : ""}</div>
+      <div class="muted">trades today: ${(live.trades_today || {})[sym] ?? 0}</div></div>`).join("");
+  $("live").innerHTML = (stale ? `<div class="muted" style="margin-bottom:6px">Showing the last session (${esc(String(live.updated).slice(0, 10))}). The next one starts at 9:25 ET on the next market day.</div>` : "") +
+    (watch ? `<div class="watch">${watch}</div>` : "") + `<div class="stat-row">
+      <div><b>${esc(live.broker)}</b>broker</div><div><b>${esc(live.feed)}</b>data feed</div>
+      <div><b>${usd(live.day_pnl, true)}</b>today</div><div><b>${usd(live.balance)}</b>account</div>
+      <div><b>${usd(live.floor)}</b>floor</div><div><b>${live.halted ? "halted" : "running"}</b>state</div></div>
+    <div class="muted">Last update ${esc(live.updated)}</div>
+    <table><tr><th>Time</th><th>Event</th><th>Detail</th></tr>${(live.events || []).slice().reverse().map(e =>
+      `<tr><td>${esc(e.time)}</td><td>${esc(e.kind)}</td><td class="muted">${esc(Object.entries(e).filter(([k]) => !["time","kind"].includes(k)).map(([k, v]) => k + "=" + (typeof v === "object" ? JSON.stringify(v) : v)).join("  "))}</td></tr>`).join("")}</table>`;
+}
+
+function renderLeaderboard(lb) {
+  $("lb").innerHTML = `<tr><th>Agent</th><th>Setup</th><th class="n">Valid pass</th><th class="n">Holdout pass</th><th class="n">Random</th>
+    <th class="n">Edge</th><th class="n">EV / attempt</th><th class="n">Trades</th><th class="n">$/trade</th><th class="n">p</th><th class="n">Gen</th></tr>` +
+    lb.map(a => `<tr><td>${esc(a.id)}</td><td class="muted" style="max-width:360px">${esc(a.describe)}</td>
+      <td class="n">${pct(a.valid.pass)}</td><td class="n">${pct(a.holdout.pass)}</td><td class="n">${pct(a.holdout.random_pass)}</td>
+      <td class="n">${a.holdout.edge_pp > 0 ? "+" : ""}${a.holdout.edge_pp.toFixed(0)} pts</td><td class="n">${usd(a.holdout.ev, true)}</td>
+      <td class="n">${a.holdout.trades}</td><td class="n">${usd(a.holdout.per_trade, true)}</td><td class="n">${a.holdout.p.toFixed(2)}</td>
+      <td class="n">${a.born ?? ""}</td></tr>`).join("");
+}
+
+function renderHealth(st) {
+  const s = st.status || {}, d = st.data || {};
+  const errs = (s.errors || []).slice(-5).reverse();
+  $("health").innerHTML = `<table>
+    <tr><th>Item</th><th>Value</th></tr>
+    <tr><td>Daemon</td><td>${s.pid ? "pid " + s.pid + ", started " + esc(s.started) : '<span class="err">not running: start scripts\\start_bot.ps1</span>'}</td></tr>
+    <tr><td>Last end-of-day review</td><td>${esc(s.last_eod || "not yet")}</td></tr>
+    <tr><td>History extension</td><td class="muted">${s.history ? esc(Object.entries(s.history).map(([k, v]) =>
+      `${k}: ${v.stored} extra days stored${v.feed_down ? " (Dukascopy feed unavailable, retrying tomorrow)" : ", +" + v.new_days + " last run"}${v.waiting_for_batch ? ", " + v.waiting_for_batch + " waiting to join research in the next batch" : ""}`).join(" · ")) + " · last run " + esc(s.last_backfill) : "first run pending"}</td></tr>
+    <tr><td>Mode reason</td><td class="muted">${esc(s.mode_reason || "–")}</td></tr>
+    ${Object.entries(d).map(([sym, v]) => `<tr><td>${sym} data</td><td>${v.proxy_days} proxy days of history · ${v.real_days} real futures days
+      (${esc(v.real_first)} → ${esc(v.real_last)}) · ${esc(Object.entries(v.real_sources || {}).map(([k, n]) => k + " " + n).join(", "))}</td></tr>`).join("")}
+    <tr><td>Rules in use</td><td class="muted">target ${usd(st.rules.target)}, EOD trailing ${usd(st.rules.drawdown)} (locks at ${usd(st.rules.lock)}),
+      best day ≤ ${pct(st.rules.consistency)}, ≥${st.rules.min_days} days, eval fee ${usd(st.rules.eval_fee)}/month; Flex payouts after ${st.rules.win_days} winning days, cap ${usd(st.rules.payout_cap)}, ${pct(st.rules.split)} split</td></tr>
+  </table>
+  <h3 style="margin-top:12px">Recent errors</h3>
+  ${errs.length ? "<ul class='plain'>" + errs.map(e => `<li><span class="no">✖</span> ${esc(e.time)} · ${esc(e.where)}: <span class="muted">${esc(e.error)}</span></li>`).join("") + "</ul>" : '<div class="muted"><span class="ok">✔</span> none</div>'}`;
+}
+
+// ---------------------------------------------------------------- trades
+let TL = {trades: [], days: {}}, tlShown = 50;
+const won = (t) => t.taken && t.usd > 0, lost = (t) => t.taken && t.usd <= 0;
+const mClock = (m) => { const t = 570 + m; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+
+async function loadTrades() {
+  try { TL = await (await fetch("/trades.json", {cache: "no-store"})).json(); } catch (e) { return; }
+  const symSel = $("tc-sym"), daySel = $("tc-day");
+  if (!symSel.options.length) {
+    for (const s of Object.keys(TL.days || {})) symSel.add(new Option(s, s));
+    symSel.onchange = () => { fillDays(); drawDay(); };
+    daySel.onchange = drawDay;
+    for (const id of ["tl-agent", "tl-sym", "tl-res"]) $(id).onchange = () => { tlShown = 50; renderLog(); };
+    $("tl-more").onclick = () => { tlShown += 100; renderLog(); };
+  }
+  const agents = [...new Set(TL.trades.map(t => t.agent))];
+  const aSel = $("tl-agent"), cur = aSel.value;
+  aSel.innerHTML = '<option value="">all</option>' + agents.map(a => `<option>${esc(a)}</option>`).join("");
+  aSel.value = cur;
+  if (!daySel.options.length) fillDays();
+  renderLog(); drawDay();
+}
+
+function fillDays() {
+  const sym = $("tc-sym").value, daySel = $("tc-day");
+  const withTrades = new Set(TL.trades.filter(t => t.symbol === sym).map(t => t.day));
+  daySel.innerHTML = (TL.days[sym] || []).map(d => `<option value="${d}">${d}${withTrades.has(d) ? " ●" : ""}</option>`).join("");
+  const first = (TL.days[sym] || []).find(d => withTrades.has(d));
+  if (first) daySel.value = first;
+}
+
+async function drawDay() {
+  const sym = $("tc-sym").value, day = $("tc-day").value, el = $("tc-chart");
+  if (!sym || !day) { el.innerHTML = '<div class="muted" style="padding:40px 0">No real days yet.</div>'; return; }
+  const d = await (await fetch(`/chart.json?symbol=${sym}&day=${day}`, {cache: "no-store"})).json();
+  if (d.error || !d.close.length) { el.innerHTML = '<div class="muted" style="padding:40px 0">No bars for this day.</div>'; return; }
+  const trades = d.trades.filter(t => t.entry_min != null);
+  $("tc-note").textContent = `${trades.length} trade${trades.length === 1 ? "" : "s"} by the squad on ${day} (${trades.filter(t => t.taken).length} taken)`;
+  const W = el.clientWidth || 700, H = el.clientHeight || 300, L = 60, R = 16, T = 10, B = 24;
+  const ys = d.close.concat(trades.flatMap(t => [t.entry_px, t.exit_px]));
+  let lo = Math.min(...ys), hi = Math.max(...ys); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const x = (m) => L + m * (W - L - R) / 389, y = (v) => T + (hi - v) * (H - T - B) / (hi - lo);
+  let s = `<svg viewBox="0 0 ${W} ${H}">`;
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4;
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--grid")}"/>` +
+         `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">${v.toFixed(sym === "MNQ" ? 0 : 1)}</text>`; }
+  for (const m of [0, 60, 120, 180, 240, 300, 360, 389])
+    s += `<text x="${x(m)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${mClock(m)}</text>`;
+  s += `<path d="${d.minute.map((m, i) => (i ? "L" : "M") + x(m).toFixed(1) + "," + y(d.close[i]).toFixed(1)).join("")}" fill="none" stroke="${css("--text-secondary")}" stroke-width="1.5"/>`;
+  trades.forEach((t, i) => {
+    const ex = x(t.entry_min), ey = y(t.entry_px), xx = x(t.exit_min), xy = y(t.exit_px);
+    const col = !t.taken ? css("--muted") : (t.usd > 0 ? css("--good-text") : css("--critical"));
+    const ent = t.side === "long" ? css("--series-1") : css("--series-2");
+    s += `<line x1="${ex}" y1="${ey}" x2="${xx}" y2="${xy}" stroke="${col}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    const tri = t.side === "long" ? `${ex},${ey - 7} ${ex - 6},${ey + 5} ${ex + 6},${ey + 5}` : `${ex},${ey + 7} ${ex - 6},${ey - 5} ${ex + 6},${ey - 5}`;
+    s += `<polygon points="${tri}" fill="${ent}" stroke="${css("--card")}" stroke-width="2" data-i="${i}"/>`;
+    s += `<circle cx="${xx}" cy="${xy}" r="5" fill="${col}" stroke="${css("--card")}" stroke-width="2" data-i="${i}"/>`;
+    s += `<rect x="${Math.min(ex, xx) - 8}" y="${Math.min(ey, xy) - 9}" width="${Math.abs(xx - ex) + 16}" height="${Math.abs(xy - ey) + 18}" fill="transparent" data-i="${i}"/>`;
+  });
+  el.innerHTML = s + "</svg>";
+  const tip = document.createElement("div"); tip.className = "tip"; el.appendChild(tip);
+  el.querySelectorAll("[data-i]").forEach(n => {
+    n.addEventListener("mouseenter", (e) => {
+      const t = trades[+n.dataset.i];
+      tip.innerHTML = `<b>${esc(t.side)} ${esc(t.symbol)}</b> · agent ${esc(t.agent)}<br>` +
+        `in ${esc(t.entry_time)} @ ${t.entry_px} → out ${esc(t.exit_time)} @ ${t.exit_px} (${esc(t.how || "")})<br>` +
+        (t.taken ? `<b>${usd(t.usd, true)}</b> on ${t.contracts} micro${t.contracts === 1 ? "" : "s"} · ${t.r > 0 ? "+" : ""}${t.r}R` : esc(t.note)) +
+        `<br><span class="muted">model expected ${Number(t.pred_r).toFixed(2)}R · ${esc((t.reason || []).join("; "))}</span>`;
+      tip.style.display = "block";
+      const r = el.getBoundingClientRect();
+      tip.style.left = Math.min(e.clientX - r.left + 12, r.width - 320) + "px"; tip.style.top = "8px";
+    });
+    n.addEventListener("mouseleave", () => tip.style.display = "none");
+  });
+}
+
+function renderLog() {
+  const a = $("tl-agent").value, sy = $("tl-sym").value, res = $("tl-res").value;
+  const rows = TL.trades.filter(t => (!a || t.agent === a) && (!sy || t.symbol === sy) &&
+    (!res || (res === "won" ? won(t) : res === "lost" ? lost(t) : !t.taken)));
+  const taken = rows.filter(t => t.taken), net = taken.reduce((x, t) => x + t.usd, 0);
+  $("tl-sum").textContent = `${rows.length} rows · ${taken.length} taken · ${taken.filter(won).length} won · net ${usd(net, true)}`;
+  $("tl").innerHTML = `<tr><th>Day</th><th>Agent</th><th>Sym</th><th>Side</th><th>In</th><th class="n">Entry</th><th>Out</th><th class="n">Exit</th>
+      <th>How</th><th class="n">Micros</th><th class="n">Result</th><th class="n">R</th><th>Why it traded</th></tr>` +
+    rows.slice(0, tlShown).map(t => `<tr class="${t.taken ? "" : "skip"}"><td>${esc(t.day)}</td><td>${esc(t.agent)}</td><td>${esc(t.symbol)}</td>
+      <td>${esc(t.side)}</td><td>${esc(t.entry_time)}</td><td class="n">${t.entry_px ?? "–"}</td><td>${esc(t.exit_time || "–")}</td>
+      <td class="n">${t.exit_px ?? "–"}</td><td>${esc(t.how || "")}</td><td class="n">${t.taken ? t.contracts : "–"}</td>
+      <td class="n">${t.taken ? `<span class="${t.usd > 0 ? "ok" : "no"}">${t.usd > 0 ? "✔" : "✖"} ${usd(t.usd, true)}</span>` : "not taken"}</td>
+      <td class="n">${t.r != null ? (t.r > 0 ? "+" : "") + t.r : ""}</td>
+      <td class="muted">${t.taken ? "" : esc(t.note) + " · "}expected ${Number(t.pred_r).toFixed(2)}R · ${esc((t.reason || []).join("; "))}</td></tr>`).join("");
+  $("tl-more").style.display = rows.length > tlShown ? "" : "none";
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/state.json", {cache: "no-store"});
+    render(await r.json());
+  } catch (e) {
+    $("updated").textContent = "Cannot reach the dashboard server: " + e;
+  }
+}
+refresh();
+loadTrades();
+setInterval(refresh, 30000);
+setInterval(loadTrades, 300000);
+window.addEventListener("resize", () => window._state && render(window._state));
+</script>
+</body>
+</html>
